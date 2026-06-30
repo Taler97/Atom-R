@@ -1,0 +1,1282 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Atom — Governance Console</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        /* =============================
+                   RESET & BASE
+                ============================= */
+        *, *::before, *::after {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-primary: #0b0b14;
+            --bg-secondary: #111120;
+            --bg-surface: rgba(22, 22, 44, 0.72);
+            --bg-glass: rgba(18, 18, 36, 0.68);
+            --border-subtle: rgba(255, 255, 255, 0.06);
+            --border-glass: rgba(255, 255, 255, 0.08);
+
+            --accent-cyan: #00d4ff;
+            --accent-cyan-dim: rgba(0, 212, 255, 0.12);
+            --accent-amber: #f59e0b;
+            --accent-amber-dim: rgba(245, 158, 11, 0.12);
+            --accent-emerald: #34d399;
+
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+            --text-inverse: #0b0b14;
+
+            --user-gradient: linear-gradient(135deg, #1e40af, #3b82f6);
+            --assistant-gradient: linear-gradient(135deg, rgba(0, 212, 255, 0.08), rgba(0, 180, 220, 0.04));
+
+            --sidebar-width: 240px;
+            --radius-sm: 8px;
+            --radius-md: 14px;
+            --radius-lg: 20px;
+            --radius-full: 9999px;
+
+            --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+            --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+
+            --shadow-soft: 0 8px 32px rgba(0, 0, 0, 0.3);
+            --shadow-glow: 0 0 20px rgba(0, 212, 255, 0.08);
+            --shadow-glow-amber: 0 0 20px rgba(245, 158, 11, 0.06);
+        }
+
+        html, body {
+            height: 100%;
+            overflow: hidden;
+            font-family: var(--font-sans);
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        /* =============================
+                   AMBIENT BACKGROUND
+                ============================= */
+        .ambient {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            overflow: hidden;
+        }
+        .ambient .glow {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(100px);
+            opacity: 0.3;
+        }
+        .ambient .glow:nth-child(1) {
+            width: 600px;
+            height: 600px;
+            background: radial-gradient(circle, rgba(0, 212, 255, 0.08), transparent);
+            top: -200px;
+            left: 10%;
+        }
+        .ambient .glow:nth-child(2) {
+            width: 400px;
+            height: 400px;
+            background: radial-gradient(circle, rgba(52, 211, 153, 0.06), transparent);
+            bottom: -100px;
+            right: 5%;
+        }
+        .ambient .glow:nth-child(3) {
+            width: 300px;
+            height: 300px;
+            background: radial-gradient(circle, rgba(245, 158, 11, 0.04), transparent);
+            top: 40%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+        .grid-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            background-image:
+                linear-gradient(rgba(255,255,255,0.015) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,255,255,0.015) 1px, transparent 1px);
+            background-size: 40px 40px;
+            pointer-events: none;
+        }
+
+        /* =============================
+                   LAYOUT
+                ============================= */
+        .app {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        /* =============================
+                   SIDEBAR
+                ============================= */
+        .sidebar {
+            width: var(--sidebar-width);
+            flex-shrink: 0;
+            background: var(--bg-glass);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-right: 1px solid var(--border-glass);
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            position: relative;
+            transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .sidebar-brand {
+            padding: 20px 18px 14px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            border-bottom: 1px solid var(--border-subtle);
+        }
+        .sidebar-brand .mark {
+            width: 30px;
+            height: 30px;
+            border-radius: 8px;
+            background: linear-gradient(135deg, var(--accent-cyan), #0891b2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: var(--font-mono);
+            font-weight: 700;
+            font-size: 13px;
+            color: var(--text-inverse);
+            letter-spacing: -0.5px;
+            flex-shrink: 0;
+        }
+        .sidebar-brand h1 {
+            font-size: 16px;
+            font-weight: 700;
+            letter-spacing: -0.3px;
+            color: var(--text-primary);
+        }
+        .sidebar-brand .version {
+            font-size: 10px;
+            font-family: var(--font-mono);
+            color: var(--text-muted);
+            background: rgba(255,255,255,0.06);
+            padding: 1px 6px;
+            border-radius: 4px;
+            margin-left: auto;
+        }
+
+        .sidebar-actions {
+            padding: 10px 12px;
+            display: flex;
+            gap: 6px;
+        }
+        .sidebar-actions button {
+            flex: 1;
+            padding: 7px 0;
+            border-radius: var(--radius-sm);
+            border: 1px dashed rgba(255,255,255,0.12);
+            background: transparent;
+            color: var(--text-secondary);
+            font-size: 12px;
+            font-family: var(--font-sans);
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+        }
+        .sidebar-actions button:hover {
+            border-color: var(--accent-cyan);
+            color: var(--text-primary);
+            background: var(--accent-cyan-dim);
+        }
+
+        .session-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 4px 10px 12px;
+        }
+        .session-list::-webkit-scrollbar {
+            width: 3px;
+        }
+        .session-list::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .session-list::-webkit-scrollbar-thumb {
+            background: rgba(255,255,255,0.08);
+            border-radius: 2px;
+        }
+
+        .session-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 12px;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            transition: all 0.15s;
+            margin-bottom: 2px;
+            position: relative;
+        }
+        .session-item::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 50%;
+            transform: translateY(-50%) scaleY(0);
+            width: 2px;
+            height: 20px;
+            background: var(--accent-cyan);
+            border-radius: 2px;
+            transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .session-item.active::before {
+            transform: translateY(-50%) scaleY(1);
+        }
+        .session-item:hover {
+            background: rgba(255,255,255,0.04);
+        }
+        .session-item.active {
+            background: rgba(0, 212, 255, 0.06);
+        }
+        .session-item .dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--text-muted);
+            flex-shrink: 0;
+            transition: background 0.2s;
+        }
+        .session-item.active .dot {
+            background: var(--accent-cyan);
+            box-shadow: 0 0 6px rgba(0, 212, 255, 0.4);
+        }
+        .session-item .name {
+            flex: 1;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text-secondary);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            transition: color 0.2s;
+        }
+        .session-item.active .name {
+            color: var(--text-primary);
+        }
+        .session-item .msg-count {
+            font-size: 11px;
+            font-family: var(--font-mono);
+            color: var(--text-muted);
+            background: rgba(255,255,255,0.04);
+            padding: 0 6px;
+            border-radius: 4px;
+        }
+        .session-item .delete-btn {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            font-size: 16px;
+            cursor: pointer;
+            padding: 0 2px;
+            border-radius: 4px;
+            opacity: 0;
+            transition: all 0.15s;
+            line-height: 1;
+        }
+        .session-item:hover .delete-btn {
+            opacity: 0.5;
+        }
+        .session-item .delete-btn:hover {
+            opacity: 1;
+            color: #ef4444;
+            background: rgba(239, 68, 68, 0.1);
+        }
+
+        .sidebar-footer {
+            padding: 14px 18px;
+            border-top: 1px solid var(--border-subtle);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .sidebar-footer .status-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--accent-emerald);
+            box-shadow: 0 0 8px rgba(52, 211, 153, 0.3);
+            flex-shrink: 0;
+        }
+        .sidebar-footer .status-text {
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+        .sidebar-footer .status-text strong {
+            color: var(--accent-emerald);
+            font-weight: 500;
+        }
+
+        /* =============================
+                   MAIN
+                ============================= */
+        .main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+            height: 100vh;
+            position: relative;
+        }
+
+        /* Header */
+        .chat-header {
+            padding: 14px 28px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            border-bottom: 1px solid var(--border-subtle);
+            min-height: 58px;
+            backdrop-filter: blur(12px);
+            background: rgba(11, 11, 20, 0.6);
+        }
+        .chat-header .session-label {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+        .chat-header .gov-badge {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 10px;
+            border-radius: var(--radius-full);
+            background: var(--accent-amber-dim);
+            border: 1px solid rgba(245, 158, 11, 0.2);
+            font-size: 10px;
+            font-family: var(--font-mono);
+            font-weight: 600;
+            color: var(--accent-amber);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-left: auto;
+        }
+        .chat-header .gov-badge .pulse {
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: var(--accent-amber);
+            animation: pulse-dot 2s infinite;
+        }
+        @keyframes pulse-dot {
+            0%, 100% { opacity: 1; box-shadow: 0 0 4px var(--accent-amber); }
+            50% { opacity: 0.4; box-shadow: none; }
+        }
+
+        /* Pipeline status */
+        .pipeline-bar {
+            display: none;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 28px;
+            background: rgba(245, 158, 11, 0.04);
+            border-bottom: 1px solid rgba(245, 158, 11, 0.08);
+            font-size: 11px;
+            font-family: var(--font-mono);
+            color: var(--text-muted);
+            animation: slideDown 0.2s ease;
+        }
+        .pipeline-bar.active {
+            display: flex;
+        }
+        @keyframes slideDown {
+            from { opacity: 0; transform: translateY(-8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .pipeline-bar .step {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            color: var(--text-muted);
+            padding: 2px 8px;
+            border-radius: 4px;
+            transition: all 0.3s;
+        }
+        .pipeline-bar .step.done {
+            color: var(--accent-emerald);
+        }
+        .pipeline-bar .step.current {
+            color: var(--accent-amber);
+            background: rgba(245, 158, 11, 0.08);
+        }
+        .pipeline-bar .step .step-icon {
+            font-size: 12px;
+        }
+        .pipeline-bar .arrow {
+            color: var(--border-subtle);
+            font-size: 10px;
+        }
+
+        /* Messages */
+        .messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px 28px;
+            scroll-behavior: smooth;
+        }
+        .messages::-webkit-scrollbar {
+            width: 4px;
+        }
+        .messages::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .messages::-webkit-scrollbar-thumb {
+            background: rgba(255,255,255,0.06);
+            border-radius: 2px;
+        }
+
+        .empty-state {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 16px;
+            pointer-events: none;
+        }
+        .empty-state .graphic {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(0, 212, 255, 0.06), transparent);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 48px;
+            opacity: 0.6;
+            animation: float 4s ease-in-out infinite;
+        }
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-8px); }
+        }
+        .empty-state h2 {
+            font-size: 18px;
+            font-weight: 600;
+            color: var(--text-secondary);
+        }
+        .empty-state p {
+            font-size: 13px;
+            color: var(--text-muted);
+            max-width: 260px;
+            text-align: center;
+            line-height: 1.6;
+        }
+        .empty-state .shortcuts {
+            display: flex;
+            gap: 12px;
+            margin-top: 8px;
+        }
+        .empty-state .shortcuts kbd {
+            padding: 4px 10px;
+            border-radius: 6px;
+            background: rgba(255,255,255,0.06);
+            border: 1px solid var(--border-subtle);
+            font-family: var(--font-mono);
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        /* Message bubbles */
+        .message {
+            display: flex;
+            gap: 14px;
+            margin-bottom: 20px;
+            animation: msgIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            max-width: 85%;
+        }
+        @keyframes msgIn {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .message.user {
+            flex-direction: row-reverse;
+            margin-left: auto;
+        }
+        .message.assistant {
+            margin-right: auto;
+        }
+
+        .message .avatar {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 13px;
+            font-weight: 700;
+            font-family: var(--font-mono);
+        }
+        .message.user .avatar {
+            background: var(--user-gradient);
+            color: white;
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+        }
+        .message.assistant .avatar {
+            background: linear-gradient(135deg, rgba(0, 212, 255, 0.15), rgba(0, 180, 220, 0.08));
+            border: 1px solid rgba(0, 212, 255, 0.2);
+            color: var(--accent-cyan);
+        }
+
+        .message .body {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            min-width: 0;
+        }
+        .message .bubble {
+            padding: 12px 18px;
+            border-radius: var(--radius-md);
+            font-size: 14px;
+            line-height: 1.7;
+            word-break: break-word;
+            position: relative;
+        }
+        .message.user .bubble {
+            background: var(--user-gradient);
+            color: white;
+            border-bottom-right-radius: 4px;
+            box-shadow: 0 4px 16px rgba(59, 130, 246, 0.2);
+        }
+        .message.assistant .bubble {
+            background: var(--assistant-gradient);
+            border: 1px solid var(--border-glass);
+            border-bottom-left-radius: 4px;
+            backdrop-filter: blur(8px);
+            color: var(--text-primary);
+        }
+        .message.assistant .bubble.streaming {
+            border-color: rgba(0, 212, 255, 0.3);
+            box-shadow: var(--shadow-glow);
+        }
+
+        .cursor-blink::after {
+            content: '▍';
+            animation: cursorPulse 0.8s infinite;
+            color: var(--accent-cyan);
+            font-weight: 400;
+        }
+        @keyframes cursorPulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.2; }
+        }
+
+        .message .meta {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 0 4px;
+        }
+        .message .meta .role-label {
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .message.user .meta .role-label {
+            color: var(--accent-cyan);
+        }
+        .message.assistant .meta .role-label {
+            color: var(--accent-amber);
+        }
+        .message .meta .time {
+            font-size: 10px;
+            font-family: var(--font-mono);
+            color: var(--text-muted);
+        }
+
+        /* Copy button */
+        .message .copy-btn {
+            position: absolute;
+            right: 8px;
+            bottom: 8px;
+            padding: 3px 8px;
+            border-radius: 4px;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-muted);
+            font-size: 10px;
+            font-family: var(--font-mono);
+            cursor: pointer;
+            opacity: 0;
+            transition: all 0.2s;
+        }
+        .message .bubble:hover .copy-btn {
+            opacity: 1;
+        }
+        .message .copy-btn:hover {
+            background: rgba(255,255,255,0.1);
+            color: var(--text-primary);
+        }
+
+        /* =============================
+                   INPUT AREA
+                ============================= */
+        .input-area {
+            padding: 16px 28px 24px;
+            display: flex;
+            justify-content: center;
+        }
+        .input-wrap {
+            width: 100%;
+            max-width: 720px;
+            display: flex;
+            gap: 8px;
+            align-items: flex-end;
+            background: var(--bg-glass);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--border-glass);
+            border-radius: 16px;
+            padding: 6px 6px 6px 18px;
+            transition: all 0.2s;
+        }
+        .input-wrap:focus-within {
+            border-color: rgba(0, 212, 255, 0.25);
+            box-shadow: 0 0 24px rgba(0, 212, 255, 0.04);
+        }
+        .input-wrap textarea {
+            flex: 1;
+            background: transparent;
+            border: none;
+            outline: none;
+            font-family: var(--font-sans);
+            font-size: 14px;
+            color: var(--text-primary);
+            resize: none;
+            padding: 8px 0;
+            min-height: 24px;
+            max-height: 140px;
+            line-height: 1.6;
+        }
+        .input-wrap textarea::placeholder {
+            color: var(--text-muted);
+        }
+        .input-wrap textarea::-webkit-scrollbar {
+            width: 3px;
+        }
+        .input-wrap textarea::-webkit-scrollbar-thumb {
+            background: rgba(255,255,255,0.08);
+            border-radius: 2px;
+        }
+
+        .input-wrap .send-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            border: none;
+            background: var(--accent-cyan-dim);
+            color: var(--accent-cyan);
+            font-size: 18px;
+            cursor: pointer;
+            transition: all 0.2s;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+        .input-wrap .send-btn:hover {
+            background: rgba(0, 212, 255, 0.2);
+            transform: scale(1.05);
+        }
+        .input-wrap .send-btn:active {
+            transform: scale(0.95);
+        }
+        .input-wrap .send-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+            transform: none;
+        }
+        .input-wrap .send-btn.loading {
+            background: rgba(0, 212, 255, 0.15);
+            pointer-events: none;
+        }
+        .input-wrap .send-btn.loading .spinner {
+            width: 16px;
+            height: 16px;
+            border: 2px solid rgba(0, 212, 255, 0.15);
+            border-top-color: var(--accent-cyan);
+            border-radius: 50%;
+            animation: spin 0.6s linear infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .input-wrap .send-btn .icon {
+            line-height: 1;
+            transition: all 0.2s;
+        }
+        .input-wrap .send-btn.loading .icon {
+            display: none;
+        }
+
+        /* =============================
+                   TOAST
+                ============================= */
+        .toast {
+            position: fixed;
+            bottom: 80px;
+            left: 50%;
+            transform: translateX(-50%) translateY(20px);
+            background: var(--bg-glass);
+            backdrop-filter: blur(16px);
+            border: 1px solid var(--border-glass);
+            border-radius: var(--radius-sm);
+            padding: 8px 16px;
+            font-size: 12px;
+            color: var(--text-secondary);
+            opacity: 0;
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            pointer-events: none;
+            z-index: 100;
+        }
+        .toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        /* =============================
+                   RESPONSIVE
+                ============================= */
+        @media (max-width: 768px) {
+            .sidebar {
+                position: fixed;
+                left: 0;
+                top: 0;
+                z-index: 50;
+                transform: translateX(-100%);
+            }
+            .sidebar.open {
+                transform: translateX(0);
+            }
+            .sidebar-toggle {
+                display: flex !important;
+            }
+            .message {
+                max-width: 92%;
+            }
+            .chat-header {
+                padding: 12px 16px;
+            }
+            .messages {
+                padding: 16px;
+            }
+            .input-area {
+                padding: 12px 16px 18px;
+            }
+        }
+        .sidebar-toggle {
+            display: none;
+            width: 32px;
+            height: 32px;
+            border-radius: var(--radius-sm);
+            background: transparent;
+            border: 1px solid var(--border-subtle);
+            color: var(--text-secondary);
+            cursor: pointer;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            flex-shrink: 0;
+        }
+        .sidebar-toggle:hover {
+            background: rgba(255,255,255,0.04);
+        }
+    </style>
+</head>
+<body>
+
+<div class="ambient">
+    <div class="glow"></div>
+    <div class="glow"></div>
+    <div class="glow"></div>
+</div>
+<div class="grid-overlay"></div>
+
+<div class="app">
+
+    <!-- ===== SIDEBAR ===== -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-brand">
+            <div class="mark">A</div>
+            <h1>Atom</h1>
+            <span class="version">v0.1</span>
+        </div>
+
+        <div class="sidebar-actions">
+            <button onclick="newSession()">＋ 新建</button>
+            <button onclick="clearMessages()">✕ 清空</button>
+        </div>
+
+        <div class="session-list" id="sessionList"></div>
+
+        <div class="sidebar-footer">
+            <div class="status-dot"></div>
+            <span class="status-text">Governance <strong>Active</strong></span>
+        </div>
+    </aside>
+
+    <!-- ===== MAIN ===== -->
+    <div class="main">
+        <div class="chat-header">
+            <button class="sidebar-toggle" onclick="document.getElementById('sidebar').classList.toggle('open')">☰</button>
+            <span class="session-label" id="currentSessionLabel">默认对话</span>
+            <div class="gov-badge">
+                <span class="pulse"></span>
+                Governance Pipeline
+            </div>
+        </div>
+
+        <div class="pipeline-bar" id="pipelineBar">
+            <span class="step" id="step-pre">
+                <span class="step-icon">◈</span> PRE-HANDLE
+            </span>
+            <span class="arrow">→</span>
+            <span class="step" id="step-stream">
+                <span class="step-icon">◈</span> STREAM
+            </span>
+            <span class="arrow">→</span>
+            <span class="step" id="step-post">
+                <span class="step-icon">◈</span> POST-HANDLE
+            </span>
+            <span class="arrow">→</span>
+            <span class="step" id="step-done">
+                <span class="step-icon">◈</span> COMPLETE
+            </span>
+        </div>
+
+        <div class="messages" id="messages">
+            <div class="empty-state" id="emptyState">
+                <div class="graphic">◇</div>
+                <h2>Governance Console</h2>
+                <p>Start a conversation. Every message passes through the Atom governance pipeline — audit, transaction, and tool orchestration.</p>
+                <div class="shortcuts">
+                    <kbd>Enter</kbd><span style="color:var(--text-muted);font-size:11px;">Send</span>
+                    <kbd>⇧+Enter</kbd><span style="color:var(--text-muted);font-size:11px;">New line</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="input-area">
+            <div class="input-wrap">
+                <textarea id="input" rows="1" placeholder="Type a message…" onkeydown="onKeydown(event)" oninput="autoResize(this)"></textarea>
+                <button class="send-btn" id="sendBtn" onclick="send()">
+                    <span class="icon">↑</span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+    // =============================
+    // STATE
+    // =============================
+    const data = loadData();
+    let currentId = data.current || 'default';
+    let streaming = false;
+    let es = null;
+
+    // =============================
+    // PERSISTENCE (localStorage)
+    // =============================
+    function loadData() {
+        try {
+            const raw = localStorage.getItem('atom-sessions');
+            if (raw) return JSON.parse(raw);
+        } catch (_) {}
+        return {
+            current: 'default',
+            sessions: {
+                default: { name: '默认对话', messages: [] }
+            }
+        };
+    }
+
+    function saveData() {
+        try {
+            localStorage.setItem('atom-sessions', JSON.stringify(data));
+        } catch (_) {}
+    }
+
+    // Patch missing default
+    if (!data.sessions['default']) {
+        data.sessions['default'] = { name: '默认对话', messages: [] };
+    }
+
+    // =============================
+    // SIDEBAR
+    // =============================
+    function renderSessions() {
+        const list = document.getElementById('sessionList');
+        list.innerHTML = '';
+        for (const [id, sess] of Object.entries(data.sessions)) {
+            const div = document.createElement('div');
+            div.className = 'session-item' + (id === currentId ? ' active' : '');
+            div.dataset.session = id;
+            const msgCount = sess.messages.length;
+            div.innerHTML = `
+                <span class="dot"></span>
+                <span class="name">${escapeHtml(sess.name)}</span>
+                <span class="msg-count">${msgCount}</span>
+                <button class="delete-btn" onclick="event.stopPropagation(); deleteSession('${id}')">×</button>
+            `;
+            div.onclick = () => switchSession(id);
+            list.appendChild(div);
+        }
+    }
+
+    function newSession() {
+        const id = 'sess_' + Date.now();
+        data.sessions[id] = { name: '对话 ' + Object.keys(data.sessions).length, messages: [] };
+        saveData();
+        renderSessions();
+        switchSession(id);
+    }
+
+    function switchSession(id) {
+        if (streaming) return;
+        currentId = id;
+        data.current = id;
+        saveData();
+        renderSessions();
+        const label = document.getElementById('currentSessionLabel');
+        label.textContent = data.sessions[id].name;
+        renderMessages();
+    }
+
+    function deleteSession(id) {
+        if (Object.keys(data.sessions).length <= 1) return;
+        if (streaming) return;
+        delete data.sessions[id];
+        saveData();
+        const remaining = Object.keys(data.sessions);
+        renderSessions();
+        switchSession(remaining[0]);
+    }
+
+    function clearMessages() {
+        if (streaming) return;
+        data.sessions[currentId].messages = [];
+        saveData();
+        renderMessages();
+    }
+
+    function renameSession(id, name) {
+        if (data.sessions[id]) {
+            data.sessions[id].name = name;
+            saveData();
+            renderSessions();
+            if (id === currentId) {
+                document.getElementById('currentSessionLabel').textContent = name;
+            }
+        }
+    }
+
+    // =============================
+    // MESSAGES
+    // =============================
+    function renderMessages() {
+        const container = document.getElementById('messages');
+        const msgs = data.sessions[currentId].messages;
+        container.innerHTML = '';
+
+        if (msgs.length === 0) {
+            container.innerHTML = `
+                <div class="empty-state" id="emptyState">
+                    <div class="graphic">◇</div>
+                    <h2>Governance Console</h2>
+                    <p>Start a conversation. Every message passes through the Atom governance pipeline — audit, transaction, and tool orchestration.</p>
+                    <div class="shortcuts">
+                        <kbd>Enter</kbd><span style="color:var(--text-muted);font-size:11px;">Send</span>
+                        <kbd>⇧+Enter</kbd><span style="color:var(--text-muted);font-size:11px;">New line</span>
+                    </div>
+                </div>
+            `;
+            return;
+        }
+
+        for (let i = 0; i < msgs.length; i++) {
+            const msg = msgs[i];
+            const isLastStreaming = (i === msgs.length - 1 && msg.streaming);
+            appendBubble(msg.role, msg.content, isLastStreaming, msg.time);
+        }
+        scrollBottom();
+    }
+
+    function appendBubble(role, content, isStreaming, time) {
+        const container = document.getElementById('messages');
+        const empty = container.querySelector('.empty-state');
+        if (empty) container.innerHTML = '';
+
+        const div = document.createElement('div');
+        div.className = `message ${role}`;
+
+        const now = time || new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+
+        div.innerHTML = `
+            <div class="avatar">${role === 'user' ? 'U' : 'AI'}</div>
+            <div class="body">
+                <div class="bubble${isStreaming ? ' streaming' : ''}" id="bubble-${Date.now()}">
+                    ${escapeHtml(content)}${isStreaming ? '<span class="cursor-blink"></span>' : ''}
+                    <button class="copy-btn" onclick="copyText(this)">Copy</button>
+                </div>
+                <div class="meta">
+                    <span class="role-label">${role === 'user' ? 'You' : 'Atom AI'}</span>
+                    <span class="time">${now}</span>
+                    ${role === 'assistant' ? '<span class="time" style="color:var(--accent-amber-dim);font-size:9px;">· gov</span>' : ''}
+                </div>
+            </div>
+        `;
+
+        container.appendChild(div);
+        return div.querySelector('.bubble');
+    }
+
+    function updateBubble(text) {
+        const container = document.getElementById('messages');
+        const bubbles = container.querySelectorAll('.message.assistant:last-child .bubble');
+        if (bubbles.length === 0) return;
+        const bubble = bubbles[bubbles.length - 1];
+        // Remove cursor, update text, re-add cursor
+        const cursor = bubble.querySelector('.cursor-blink');
+        if (cursor) cursor.remove();
+        const copyBtn = bubble.querySelector('.copy-btn');
+        bubble.textContent = text;
+        const newCursor = document.createElement('span');
+        newCursor.className = 'cursor-blink';
+        bubble.appendChild(newCursor);
+        if (copyBtn) bubble.appendChild(copyBtn);
+        scrollBottom();
+    }
+
+    function finalizeBubble(text) {
+        const container = document.getElementById('messages');
+        const bubbles = container.querySelectorAll('.message.assistant:last-child .bubble');
+        if (bubbles.length === 0) return;
+        const bubble = bubbles[bubbles.length - 1];
+        bubble.classList.remove('streaming');
+        const cursor = bubble.querySelector('.cursor-blink');
+        if (cursor) cursor.remove();
+        const copyBtn = bubble.querySelector('.copy-btn');
+        bubble.textContent = text;
+        if (copyBtn) bubble.appendChild(copyBtn);
+        scrollBottom();
+    }
+
+    function scrollBottom() {
+        const container = document.getElementById('messages');
+        container.scrollTop = container.scrollHeight;
+    }
+
+    function copyText(btn) {
+        const text = btn.parentElement.textContent.replace('Copy', '').trim();
+        navigator.clipboard.writeText(text).then(() => {
+            showToast('Copied');
+        });
+    }
+
+    // =============================
+    // PIPELINE BAR
+    // =============================
+    function setPipeline(step) {
+        const bar = document.getElementById('pipelineBar');
+        bar.classList.add('active');
+        const steps = ['pre', 'stream', 'post', 'done'];
+        steps.forEach(s => {
+            const el = document.getElementById('step-' + s);
+            el.classList.toggle('done', steps.indexOf(s) < steps.indexOf(step));
+            el.classList.toggle('current', s === step);
+        });
+    }
+
+    function hidePipeline() {
+        document.getElementById('pipelineBar').classList.remove('active');
+    }
+
+    // =============================
+    // SEND
+    // =============================
+    function onKeydown(e) {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            send();
+        }
+    }
+
+    function autoResize(el) {
+        el.style.height = 'auto';
+        el.style.height = Math.min(el.scrollHeight, 140) + 'px';
+    }
+
+    function send() {
+        const input = document.getElementById('input');
+        const text = input.value.trim();
+        if (!text || streaming) return;
+
+        input.value = '';
+        input.style.height = 'auto';
+        const btn = document.getElementById('sendBtn');
+
+        // User message
+        const msgs = data.sessions[currentId].messages;
+        msgs.push({ role: 'user', content: text, time: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) });
+        appendBubble('user', text, false);
+        saveData();
+
+        // Assistant placeholder
+        msgs.push({ role: 'assistant', content: '', streaming: true });
+        appendBubble('assistant', '', true);
+
+        // Button state
+        btn.disabled = true;
+        btn.classList.add('loading');
+        btn.innerHTML = '<span class="spinner"></span>';
+        streaming = true;
+
+        // Pipeline: pre-handle
+        setPipeline('pre');
+
+        // Close previous SSE
+        if (es) { es.close(); }
+
+        // Start streaming
+        setPipeline('stream');
+        let fullText = '';
+
+        es = new EventSource(`/chat/stream?q=${encodeURIComponent(text)}&session=${encodeURIComponent(currentId)}`);
+
+        es.addEventListener('chunk', function(e) {
+            fullText += e.data;
+            updateBubble(fullText);
+        });
+
+        es.addEventListener('done', function() {
+            finalizeBubble(fullText);
+            setPipeline('post');
+            setTimeout(() => {
+                setPipeline('done');
+                setTimeout(hidePipeline, 600);
+            }, 200);
+            // Update message record
+            const lastMsg = msgs[msgs.length - 1];
+            lastMsg.content = fullText;
+            lastMsg.streaming = false;
+            lastMsg.time = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+            saveData();
+
+            cleanup();
+            renderSessions();
+            // Rename first message after first exchange
+            if (msgs.length === 2) {
+                const short = text.length > 24 ? text.slice(0, 24) + '…' : text;
+                renameSession(currentId, short);
+            }
+        });
+
+        es.addEventListener('error', function() {
+            if (fullText) {
+                finalizeBubble(fullText);
+                const lastMsg = msgs[msgs.length - 1];
+                lastMsg.content = fullText;
+                lastMsg.streaming = false;
+                lastMsg.time = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+                saveData();
+            } else {
+                // Remove placeholder if empty
+                if (msgs.length > 0) {
+                    const last = msgs[msgs.length - 1];
+                    if (last.streaming) {
+                        msgs.pop();
+                        const container = document.getElementById('messages');
+                        if (container.lastChild) container.removeChild(container.lastChild);
+                    }
+                }
+                showToast('Connection error. Please try again.');
+            }
+            hidePipeline();
+            cleanup();
+        });
+    }
+
+    function cleanup() {
+        if (es) { es.close(); es = null; }
+        streaming = false;
+        const btn = document.getElementById('sendBtn');
+        btn.disabled = false;
+        btn.classList.remove('loading');
+        btn.innerHTML = '<span class="icon">↑</span>';
+        document.getElementById('input').focus();
+    }
+
+    // =============================
+    // TOAST
+    // =============================
+    let toastTimer = null;
+    function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove('show'), 2000);
+    }
+
+    // =============================
+    // HELPERS
+    // =============================
+    function escapeHtml(str) {
+        const div = document.createElement('div');
+        div.textContent = str;
+        return div.innerHTML;
+    }
+
+    // =============================
+    // INIT
+    // =============================
+    renderSessions();
+    renderMessages();
+    document.getElementById('input').focus();
+
+    // Click outside sidebar to close (mobile)
+    document.addEventListener('click', function(e) {
+        const sidebar = document.getElementById('sidebar');
+        if (window.innerWidth <= 768 && sidebar.classList.contains('open')) {
+            if (!sidebar.contains(e.target) && !e.target.closest('.sidebar-toggle')) {
+                sidebar.classList.remove('open');
+            }
+        }
+    });
+</script>
+</body>
+</html>

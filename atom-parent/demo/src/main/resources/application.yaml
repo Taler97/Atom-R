@@ -1,0 +1,28 @@
+spring:
+  application:
+    name: atom-demo
+
+  ai:
+    openai:
+      # DeepSeek 兼容 OpenAI API，通过 base-url 指向 DeepSeek 端点
+      api-key: ${DEEPSEEK_API_KEY}
+      base-url: https://api.deepseek.com
+      chat:
+        options:
+          model: deepseek-v4-flash
+
+# Atom 治理配置
+atom:
+  agent:
+    enabled: true
+    memory:
+      enabled: true
+      window-size: 10
+    tx:
+      enabled: true
+    pipeline:
+      logging: true
+
+  # 审计拦截器（开启后会记录每次治理事件）
+  audit:
+    enabled: true
